@@ -11,6 +11,17 @@ Aplicacion Electron + Vue para gestion de reservas y operativa interna.
 - `npm run release:github`: bump de version + push de tag.
 - `npm run api`: arranca backend separado en `..\\reserveRosas-server`.
 
+## Pedidos de motos
+
+En Otros > Pedidos Moto se pueden crear, editar y eliminar pedidos, filtrar por
+fecha del pedido o estado y descargar las filas filtradas como CSV para Excel.
+El acceso requiere el permiso de Registros.
+La actualización y los días transcurridos se calculan automáticamente. Para
+pasar a «en taller» se debe vincular un apronte existente o crear uno nuevo
+con su cliente y horario; el apronte no puede eliminarse mientras esté vinculado.
+Esta sección requiere desplegar la versión correspondiente de `reserveRosas-server`
+y la API remota debe poder crear la tabla `pedidos_motos`.
+
 ## Actualizaciones automaticas (GitHub)
 
 La app incluye auto-update con `electron-updater`.

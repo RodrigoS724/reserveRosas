@@ -427,6 +427,9 @@ declare global {
       actualizarPedidoRepuestos: (data: any) => Promise<{ ok: boolean }>
       actualizarEstadoPedidoRepuestos: (data: { id: number; estado: string }) => Promise<{ ok: boolean }>
       borrarPedidoRepuestos: (data: { id: number; actor?: { username?: string; role?: string } }) => Promise<{ ok: boolean }>
+      listarPedidosMotos: () => Promise<any[]>
+      guardarPedidoMoto: (data: any) => Promise<{ ok: boolean; id: number }>
+      borrarPedidoMoto: (data: { id: number; actor?: { username?: string; role?: string } }) => Promise<{ ok: boolean }>
 
       obtenerTodasLasReservas: () => Promise<{
         id: number

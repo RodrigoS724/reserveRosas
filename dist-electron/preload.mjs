@@ -97,6 +97,9 @@ electron.contextBridge.exposeInMainWorld("api", {
   actualizarPedidoRepuestos: (d) => invokeSafe("pedidos-repuestos:update", d),
   actualizarEstadoPedidoRepuestos: (d) => invokeSafe("pedidos-repuestos:update-estado", d),
   borrarPedidoRepuestos: (d) => invokeSafe("pedidos-repuestos:delete", d),
+  listarPedidosMotos: () => invokeSafe("pedidos-motos:list"),
+  guardarPedidoMoto: (d) => invokeSafe("pedidos-motos:save", d),
+  borrarPedidoMoto: (d) => invokeSafe("pedidos-motos:delete", d),
   // Configuración
   obtenerEnvConfig: () => invokeSafe("config:env:get"),
   guardarEnvConfig: (text) => invokeSafe("config:env:set", text),

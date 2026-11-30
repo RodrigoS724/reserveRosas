@@ -189,6 +189,9 @@ export const api = {
   actualizarEstadoPedidoRepuestos: (d: { id: number; estado: string }) =>
     invoke('pedidos-repuestos:update-estado', withActor(d)),
   borrarPedidoRepuestos: (id: number) => invoke('pedidos-repuestos:delete', withActor({ id })),
+  listarPedidosMotos: () => invoke('pedidos-motos:list'),
+  guardarPedidoMoto: (d: any) => invoke('pedidos-motos:save', withActor(d)),
+  borrarPedidoMoto: (id: number) => invoke('pedidos-motos:delete', withActor({ id })),
 
   // Configuracion
   obtenerEnvConfig: () => invoke('config:env:get'),

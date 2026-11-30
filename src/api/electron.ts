@@ -47,6 +47,9 @@ export const api = {
 	actualizarEstadoPedidoRepuestos: (data: { id: number; estado: string }) =>
 		window.api.actualizarEstadoPedidoRepuestos(withActor(data)),
 	borrarPedidoRepuestos: (id: number) => window.api.borrarPedidoRepuestos({ id, actor: getActor() }),
+	listarPedidosMotos: () => window.api.listarPedidosMotos(),
+	guardarPedidoMoto: (data: any) => window.api.guardarPedidoMoto(withActor(data)),
+	borrarPedidoMoto: (id: number) => window.api.borrarPedidoMoto({ id, actor: getActor() }),
 
 	// Clientes
 	obtenerClientes: (filtro?: string) => window.api.obtenerClientes(filtro),

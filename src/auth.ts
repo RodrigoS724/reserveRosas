@@ -21,7 +21,7 @@ const ROUTE_PERMISSIONS: Record<string, string> = {
   '/ajustes': 'ajustes',
   '/vehiculos': 'vehiculos',
   '/mensajes': 'mensajes',
-  '/pedidos-moto': 'mensajes',
+  '/pedidos-moto': 'registros',
   '/pedidos-repuestos': 'mensajes',
   '/config': 'config',
   '/usuarios': 'usuarios',

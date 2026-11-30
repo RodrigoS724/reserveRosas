@@ -1,4 +1,4 @@
-import { M, R, V } from "./main-BgdTUXe_.js";
+import { M, R, V } from "./main-n8VUSNX1.js";
 import "electron";
 import "node:fs";
 import "node:url";

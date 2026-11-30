@@ -440,7 +440,7 @@ watch(session, (value) => {
               </div>
             </router-link>
 
-            <router-link v-if="puede('mensajes')" to="/pedidos-moto" v-slot="{ isActive }">
+            <router-link v-if="puede('registros')" to="/pedidos-moto" v-slot="{ isActive }">
               <div :class="[
                 'flex items-center gap-3 px-4 py-2.5 rounded-xl text-[12px] font-bold transition-all duration-300 group',
                 isActive

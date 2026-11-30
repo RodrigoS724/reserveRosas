@@ -106,6 +106,9 @@ contextBridge.exposeInMainWorld('api', {
   actualizarPedidoRepuestos: (d: any) => invokeSafe('pedidos-repuestos:update', d),
   actualizarEstadoPedidoRepuestos: (d: any) => invokeSafe('pedidos-repuestos:update-estado', d),
   borrarPedidoRepuestos: (d: any) => invokeSafe('pedidos-repuestos:delete', d),
+  listarPedidosMotos: () => invokeSafe('pedidos-motos:list'),
+  guardarPedidoMoto: (d: any) => invokeSafe('pedidos-motos:save', d),
+  borrarPedidoMoto: (d: any) => invokeSafe('pedidos-motos:delete', d),
 
   // Configuración
   obtenerEnvConfig: () => invokeSafe('config:env:get'),
