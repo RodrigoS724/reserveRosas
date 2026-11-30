@@ -38,6 +38,7 @@ const guardando = ref(false)
 const error = ref('')
 const servidorDesactualizado = ref(false)
 const filtro = ref<'todos' | EstadoPedido>('todos')
+const busqueda = ref('')
 const modalAbierto = ref(false)
 const editandoId = ref<number | null>(null)
 
@@ -61,9 +62,14 @@ const formulario = ref<Omit<Pedido, 'id'>>({
   items: [nuevoItem()]
 })
 
-const pedidosFiltrados = computed(() => filtro.value === 'todos'
-  ? pedidos.value
-  : pedidos.value.filter((pedido) => pedido.estado === filtro.value))
+const pedidosFiltrados = computed(() => {
+  const nombre = busqueda.value.trim().toLocaleLowerCase()
+  return pedidos.value.filter((pedido) =>
+    (filtro.value === 'todos' || pedido.estado === filtro.value) &&
+    (!nombre || (pedido.cliente || '').toLocaleLowerCase().includes(nombre) ||
+      pedido.items.some((item) => item.descripcion.toLocaleLowerCase().includes(nombre)))
+  )
+})
 
 const pedidosPorEstado = (estado: EstadoPedido) =>
   pedidosFiltrados.value.filter((pedido) => pedido.estado === estado)
@@ -208,7 +214,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="h-screen w-full overflow-auto bg-gray-50 px-4 py-6 dark:bg-[#0f172a] sm:px-6 lg:px-10">
+  <div class="custom-scrollbar h-screen w-full overflow-auto bg-gray-50 px-4 py-6 dark:bg-[#0f172a] sm:px-6 lg:px-10">
     <div class="mx-auto max-w-[1600px]">
       <header class="mb-6 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div>
@@ -217,6 +223,7 @@ onUnmounted(() => {
           <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Organiza cada pedido por estado, proveedor, cliente y los repuestos solicitados.</p>
         </div>
         <div class="flex flex-wrap gap-2">
+          <input v-model="busqueda" type="search" aria-label="Buscar por cliente o repuesto" placeholder="Buscar cliente o repuesto" class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 dark:border-gray-700 dark:bg-slate-800 dark:text-gray-100" />
           <select v-model="filtro" class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-bold text-gray-700 dark:border-gray-700 dark:bg-slate-800 dark:text-gray-100">
             <option value="todos">Todos los estados</option>
             <option v-for="estado in estados" :key="estado.key" :value="estado.key">{{ estado.label }}</option>
@@ -253,7 +260,7 @@ onUnmounted(() => {
             <span :class="['rounded-full border px-2 py-0.5 text-xs font-black', estado.tone]">{{ pedidosPorEstado(estado.key).length }}</span>
           </div>
 
-          <div class="max-h-[53rem] space-y-3 overflow-y-auto pr-1">
+          <div class="custom-scrollbar max-h-[53rem] space-y-3 overflow-y-auto pr-1">
             <article v-for="pedido in pedidosPorEstado(estado.key)" :key="pedido.id" class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-slate-800">
               <div class="flex items-start justify-between gap-3">
                 <div>
@@ -264,7 +271,7 @@ onUnmounted(() => {
                 <button type="button" class="text-xs font-bold text-gray-400 hover:text-rose-500" @click="eliminarPedido(pedido)">Eliminar</button>
               </div>
 
-              <div class="mt-3 max-h-28 space-y-2 overflow-y-auto border-y border-gray-100 py-3 text-xs dark:border-gray-700">
+              <div class="custom-scrollbar mt-3 max-h-28 space-y-2 overflow-y-auto border-y border-gray-100 py-3 text-xs dark:border-gray-700">
                 <div v-for="(item, itemIndex) in pedido.items" :key="`${pedido.id}-${itemIndex}`" class="rounded-lg bg-gray-50 p-2 dark:bg-slate-900/70">
                   <p class="font-bold text-gray-700 dark:text-gray-200">{{ item.descripcion }}</p>
                   <p class="mt-1 text-gray-500 dark:text-gray-400">
@@ -296,7 +303,7 @@ onUnmounted(() => {
       </section>
     </div>
 
-    <div v-if="modalAbierto" class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/70 p-4 sm:items-center">
+    <div v-if="modalAbierto" class="custom-scrollbar fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/70 p-4 sm:items-center">
       <form class="my-4 w-full max-w-3xl rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-800 sm:p-6" @submit.prevent="guardarPedido">
         <div class="flex items-start justify-between gap-4">
           <div>
