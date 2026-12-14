@@ -22,6 +22,16 @@ con su cliente y horario; el apronte no puede eliminarse mientras esté vinculad
 Esta sección requiere desplegar la versión correspondiente de `reserveRosas-server`
 y la API remota debe poder crear la tabla `pedidos_motos`.
 
+## Pedidos de repuestos
+
+La lista admite filtros por cliente o repuesto, teléfono y estado. Al marcar un
+pedido como «Encargado», se debe ingresar manualmente la fecha correspondiente.
+En el formulario, Tab o Enter avanzan entre los campos de los repuestos y crean
+una nueva línea al terminar la última con descripción.
+Los pedidos anteriores no reciben una fecha automática: deben completarse al
+editarlos si siguen en ese estado. La API debe poder agregar la columna
+`fecha_encargado` a la tabla existente.
+
 ## Actualizaciones automaticas (GitHub)
 
 La app incluye auto-update con `electron-updater`.

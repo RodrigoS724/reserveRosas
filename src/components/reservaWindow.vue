@@ -101,6 +101,16 @@ watch(
 
     const tipoTurnoNormalizado = normalizarTipoTurno(nueva.tipo_turno)
     const tipoGarantiaNormalizado = normalizarTipoGarantia(nueva.garantia_tipo)
+    const problema = tomarTextoNoVacio(
+      nueva.garantia_problema, nueva.problema, nueva.detalle_problema, nueva.descripcion_problema
+    )
+    let observaciones = tomarTextoNoVacio(
+      nueva.detalles, nueva.detalle, nueva.observaciones, nueva.observacion, nueva.comentarios, problema
+    )
+    if (tipoTurnoNormalizado === 'Garantia' && tipoGarantiaNormalizado === 'Reparacion' &&
+        problema && observaciones && !observaciones.includes(problema)) {
+      observaciones += `\n\nProblema: ${problema}`
+    }
 
     editable.value = {
       ...nueva,
@@ -123,15 +133,7 @@ watch(
         nueva.descripcion_problema,
         nueva.observaciones
       ),
-      detalles: tomarTextoNoVacio(
-        nueva.detalles,
-        nueva.detalle,
-        nueva.observaciones,
-        nueva.observacion,
-        nueva.comentarios,
-        nueva.garantia_problema,
-        nueva.problema
-      )
+      detalles: observaciones
     }
     cargarMarcas()
     cargarModelos(String(nueva.marca || ''))
@@ -193,6 +195,9 @@ const guardar = async () => {
       editable.value.tipo_turno = normalizarTipoTurno(editable.value.tipo_turno) || editable.value.tipo_turno
       editable.value.garantia_tipo = normalizarTipoGarantia(editable.value.garantia_tipo) || editable.value.garantia_tipo
       editable.value.garantia_fecha_compra = limpiarFecha(editable.value.garantia_fecha_compra)
+      if (esGarantia.value && esReparacion.value) {
+        editable.value.garantia_problema = editable.value.detalles
+      }
       const reservaPlana = JSON.parse(JSON.stringify(editable.value))
       await api.actualizarReserva(reservaPlana)
     }
@@ -316,11 +321,6 @@ const cancelarReserva = async () => {
         <div v-if="esGarantia && esService" class="campo">
           <label>Numero de Service</label>
           <input v-model="editable.garantia_numero_service" :disabled="!puedeEditarTodo" />
-        </div>
-
-        <div v-if="esGarantia && esReparacion" class="campo full">
-          <label>Problema</label>
-          <textarea v-model="editable.garantia_problema" :disabled="!puedeEditarTodo" />
         </div>
 
         <div class="campo">

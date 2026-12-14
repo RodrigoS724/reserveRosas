@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../api'
 
-type EstadoPedido = 'pendiente' | 'consultado' | 'encargado' | 'avisado'
+type EstadoPedido = 'pendiente' | 'consultado' | 'encargado' | 'avisado' | 'sin_respuesta'
 
 type ItemPedido = {
   descripcion: string
   disponibilidad: string
-  precio_proveedor: number | null
-  precio_publico: number | null
+  precio_proveedor: number | '' | null
+  precio_publico: number | '' | null
   estado: string
 }
 
@@ -20,16 +20,18 @@ type Pedido = {
   fecha_consulta: string
   fecha_aviso: string
   fecha_pedido: string
+  fecha_encargado: string
   estado: EstadoPedido
   notas: string
   items: ItemPedido[]
 }
 
 const estados: Array<{ key: EstadoPedido; label: string; tone: string }> = [
-  { key: 'pendiente', label: 'Pendientes', tone: 'border-amber-400/40 bg-amber-400/10 text-amber-200' },
-  { key: 'consultado', label: 'Consultados', tone: 'border-sky-400/40 bg-sky-400/10 text-sky-200' },
-  { key: 'encargado', label: 'Encargados', tone: 'border-violet-400/40 bg-violet-400/10 text-violet-200' },
-  { key: 'avisado', label: 'Avisados', tone: 'border-emerald-400/40 bg-emerald-400/10 text-emerald-200' }
+  { key: 'pendiente', label: 'Pendiente', tone: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200' },
+  { key: 'consultado', label: 'Consultado', tone: 'bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-200' },
+  { key: 'sin_respuesta', label: 'Sin respuesta', tone: 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200' },
+  { key: 'encargado', label: 'Encargado', tone: 'bg-violet-100 text-violet-800 dark:bg-violet-500/20 dark:text-violet-200' },
+  { key: 'avisado', label: 'Avisado', tone: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200' }
 ]
 
 const pedidos = ref<Pedido[]>([])
@@ -39,8 +41,10 @@ const error = ref('')
 const servidorDesactualizado = ref(false)
 const filtro = ref<'todos' | EstadoPedido>('todos')
 const busqueda = ref('')
+const telefonoFiltro = ref('')
 const modalAbierto = ref(false)
 const editandoId = ref<number | null>(null)
+const listaRepuestos = ref<HTMLElement | null>(null)
 
 const nuevoItem = (): ItemPedido => ({
   descripcion: '',
@@ -50,6 +54,47 @@ const nuevoItem = (): ItemPedido => ({
   estado: 'en espera'
 })
 
+const itemVacio = (item: ItemPedido) =>
+  !item.descripcion.trim() && !item.disponibilidad.trim() &&
+  (item.precio_proveedor === null || item.precio_proveedor === '') &&
+  (item.precio_publico === null || item.precio_publico === '')
+
+const enfocarItem = async (fila: number, campo: number) => {
+  await nextTick()
+  listaRepuestos.value?.querySelector<HTMLInputElement>(`input[data-fila="${fila}"][data-campo="${campo}"]`)?.focus()
+}
+
+const agregarItem = () => {
+  formulario.value.items.push(nuevoItem())
+  void enfocarItem(formulario.value.items.length - 1, 0)
+}
+
+const avanzarItem = (event: KeyboardEvent, fila: number, campo: number) => {
+  const esTab = event.key === 'Tab'
+  if (esTab && (event.shiftKey || campo !== 3)) return
+  if (!esTab && event.key !== 'Enter') return
+
+  if (campo < 3) {
+    event.preventDefault()
+    void enfocarItem(fila, campo + 1)
+    return
+  }
+  if (fila === formulario.value.items.length - 1) {
+    if (!formulario.value.items[fila].descripcion.trim()) {
+      if (!esTab) {
+        event.preventDefault()
+        void enfocarItem(fila, 0)
+      }
+      return
+    }
+    event.preventDefault()
+    agregarItem()
+    return
+  }
+  event.preventDefault()
+  void enfocarItem(fila + 1, 0)
+}
+
 const formulario = ref<Omit<Pedido, 'id'>>({
   cliente: '',
   proveedor: '',
@@ -57,6 +102,7 @@ const formulario = ref<Omit<Pedido, 'id'>>({
   fecha_consulta: '',
   fecha_aviso: '',
   fecha_pedido: new Date().toISOString().slice(0, 10),
+  fecha_encargado: '',
   estado: 'pendiente',
   notas: '',
   items: [nuevoItem()]
@@ -64,15 +110,14 @@ const formulario = ref<Omit<Pedido, 'id'>>({
 
 const pedidosFiltrados = computed(() => {
   const nombre = busqueda.value.trim().toLocaleLowerCase()
+  const telefono = telefonoFiltro.value.replace(/\D/g, '')
   return pedidos.value.filter((pedido) =>
     (filtro.value === 'todos' || pedido.estado === filtro.value) &&
     (!nombre || (pedido.cliente || '').toLocaleLowerCase().includes(nombre) ||
-      pedido.items.some((item) => item.descripcion.toLocaleLowerCase().includes(nombre)))
+      pedido.items.some((item) => item.descripcion.toLocaleLowerCase().includes(nombre))) &&
+    (!telefonoFiltro.value.trim() || (telefono && (pedido.telefono_cliente || '').replace(/\D/g, '').includes(telefono)))
   )
 })
-
-const pedidosPorEstado = (estado: EstadoPedido) =>
-  pedidosFiltrados.value.filter((pedido) => pedido.estado === estado)
 
 const notificar = (message: string, variant: 'success' | 'info' = 'success') => {
   window.dispatchEvent(new CustomEvent('ui:notify', { detail: { message, variant } }))
@@ -80,7 +125,7 @@ const notificar = (message: string, variant: 'success' | 'info' = 'success') => 
 
 const cargarPedidos = async (silencioso = false) => {
   if (!silencioso) cargando.value = true
-  error.value = ''
+  if (!silencioso) error.value = ''
   servidorDesactualizado.value = false
   try {
     const data = await api.listarPedidosRepuestos()
@@ -90,7 +135,7 @@ const cargarPedidos = async (silencioso = false) => {
     const message = String(cause?.message || '')
     if (message.includes('Canal no soportado')) {
       servidorDesactualizado.value = true
-    } else if (!silencioso) {
+    } else {
       error.value = message || 'No se pudieron cargar los pedidos de repuestos.'
     }
   } finally {
@@ -107,6 +152,7 @@ const reiniciarFormulario = () => {
     fecha_consulta: '',
     fecha_aviso: '',
     fecha_pedido: new Date().toISOString().slice(0, 10),
+    fecha_encargado: '',
     estado: 'pendiente',
     notas: '',
     items: [nuevoItem()]
@@ -114,11 +160,13 @@ const reiniciarFormulario = () => {
 }
 
 const abrirNuevo = () => {
+  error.value = ''
   reiniciarFormulario()
   modalAbierto.value = true
 }
 
 const abrirEdicion = (pedido: Pedido) => {
+  error.value = ''
   editandoId.value = pedido.id
   formulario.value = {
     cliente: pedido.cliente,
@@ -127,6 +175,7 @@ const abrirEdicion = (pedido: Pedido) => {
     fecha_consulta: pedido.fecha_consulta,
     fecha_aviso: pedido.fecha_aviso,
     fecha_pedido: pedido.fecha_pedido,
+    fecha_encargado: pedido.fecha_encargado || '',
     estado: pedido.estado,
     notas: pedido.notas,
     items: pedido.items.map((item) => ({ ...item }))
@@ -136,11 +185,18 @@ const abrirEdicion = (pedido: Pedido) => {
 
 const guardarPedido = async () => {
   if (guardando.value) return
+  if (formulario.value.estado === 'encargado' && !formulario.value.fecha_encargado) {
+    error.value = 'Ingresá la fecha en que se encargó el pedido.'
+    return
+  }
   guardando.value = true
   error.value = ''
   try {
     // Los proxies reactivos de Vue no se pueden clonar por IPC
     const datos = JSON.parse(JSON.stringify(formulario.value))
+    if (datos.items.length > 1 && itemVacio(datos.items[datos.items.length - 1])) {
+      datos.items.pop()
+    }
     if (editandoId.value) {
       await api.actualizarPedidoRepuestos({ id: editandoId.value, ...datos })
       notificar('Pedido de repuestos actualizado')
@@ -180,6 +236,18 @@ const moverPedido = async (pedido: Pedido, estado: EstadoPedido) => {
   }
 }
 
+const cambiarEstado = (pedido: Pedido, event: Event) => {
+  const select = event.target as HTMLSelectElement
+  const estado = select.value as EstadoPedido
+  if (estado === 'encargado' && pedido.estado !== estado) {
+    select.value = pedido.estado
+    abrirEdicion(pedido)
+    formulario.value.estado = estado
+    return
+  }
+  void moverPedido(pedido, estado)
+}
+
 const eliminarPedido = async (pedido: Pedido) => {
   if (!window.confirm(`Eliminar el pedido #${pedido.id}?`)) return
   try {
@@ -193,7 +261,7 @@ const eliminarPedido = async (pedido: Pedido) => {
   }
 }
 
-const formatMonto = (monto: number | null) => monto == null
+const formatMonto = (monto: number | '' | null) => monto == null || monto === ''
   ? '-'
   : new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU', maximumFractionDigits: 0 }).format(monto)
 
@@ -224,7 +292,8 @@ onUnmounted(() => {
         </div>
         <div class="flex flex-wrap gap-2">
           <input v-model="busqueda" type="search" aria-label="Buscar por cliente o repuesto" placeholder="Buscar cliente o repuesto" class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 dark:border-gray-700 dark:bg-slate-800 dark:text-gray-100" />
-          <select v-model="filtro" class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-bold text-gray-700 dark:border-gray-700 dark:bg-slate-800 dark:text-gray-100">
+          <input v-model="telefonoFiltro" type="search" inputmode="tel" aria-label="Buscar por teléfono" placeholder="Buscar teléfono" class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 dark:border-gray-700 dark:bg-slate-800 dark:text-gray-100" />
+          <select v-model="filtro" aria-label="Filtrar por estado" class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-bold text-gray-700 dark:border-gray-700 dark:bg-slate-800 dark:text-gray-100">
             <option value="todos">Todos los estados</option>
             <option v-for="estado in estados" :key="estado.key" :value="estado.key">{{ estado.label }}</option>
           </select>
@@ -253,52 +322,52 @@ onUnmounted(() => {
         Cargando pedidos de repuestos...
       </div>
 
-      <section v-else class="grid gap-4 xl:grid-cols-4">
-        <div v-for="estado in estados" :key="estado.key" class="min-w-0 rounded-2xl border border-gray-200 bg-gray-100/70 p-3 dark:border-gray-800 dark:bg-slate-900/50">
-          <div class="mb-3 flex items-center justify-between px-1">
-            <h2 class="text-sm font-black text-gray-700 dark:text-gray-100">{{ estado.label }}</h2>
-            <span :class="['rounded-full border px-2 py-0.5 text-xs font-black', estado.tone]">{{ pedidosPorEstado(estado.key).length }}</span>
-          </div>
-
-          <div class="custom-scrollbar max-h-[53rem] space-y-3 overflow-y-auto pr-1">
-            <article v-for="pedido in pedidosPorEstado(estado.key)" :key="pedido.id" class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-slate-800">
-              <div class="flex items-start justify-between gap-3">
-                <div>
-                  <p class="text-xs font-black text-cyan-600 dark:text-cyan-400">Pedido #{{ pedido.id }}</p>
-                  <h3 class="mt-1 font-black text-gray-800 dark:text-gray-100">{{ pedido.cliente || 'Cliente sin asignar' }}</h3>
-                  <p v-if="pedido.telefono_cliente" class="text-xs text-gray-500 dark:text-gray-400">{{ pedido.telefono_cliente }}</p>
-                </div>
-                <button type="button" class="text-xs font-bold text-gray-400 hover:text-rose-500" @click="eliminarPedido(pedido)">Eliminar</button>
-              </div>
-
-              <div class="custom-scrollbar mt-3 max-h-28 space-y-2 overflow-y-auto border-y border-gray-100 py-3 text-xs dark:border-gray-700">
-                <div v-for="(item, itemIndex) in pedido.items" :key="`${pedido.id}-${itemIndex}`" class="rounded-lg bg-gray-50 p-2 dark:bg-slate-900/70">
-                  <p class="font-bold text-gray-700 dark:text-gray-200">{{ item.descripcion }}</p>
-                  <p class="mt-1 text-gray-500 dark:text-gray-400">
-                    {{ item.disponibilidad || 'Sin disponibilidad' }} · Prov. {{ formatMonto(item.precio_proveedor) }} · Público {{ formatMonto(item.precio_publico) }}
-                  </p>
-                </div>
-              </div>
-
-              <div class="space-y-1 text-xs text-gray-500 dark:text-gray-400">
-                <p><span class="font-bold text-gray-600 dark:text-gray-300">Proveedor:</span> {{ pedido.proveedor || 'Sin asignar' }}</p>
-                <p><span class="font-bold text-gray-600 dark:text-gray-300">Pedido:</span> {{ pedido.fecha_pedido || '-' }}</p>
-                <p v-if="pedido.fecha_consulta"><span class="font-bold text-gray-600 dark:text-gray-300">Consulta:</span> {{ pedido.fecha_consulta }}</p>
-                <p v-if="pedido.fecha_aviso"><span class="font-bold text-gray-600 dark:text-gray-300">Aviso:</span> {{ pedido.fecha_aviso }}</p>
-              </div>
-
-              <div class="mt-4 flex gap-2">
-                <button type="button" class="rounded-lg border border-gray-200 px-3 py-2 text-xs font-black text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-slate-700" @click="abrirEdicion(pedido)">Editar</button>
-                <select :value="pedido.estado" class="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-2 py-2 text-xs font-bold text-gray-700 dark:border-gray-600 dark:bg-slate-700 dark:text-gray-100" @change="moverPedido(pedido, ($event.target as HTMLSelectElement).value as EstadoPedido)">
-                  <option v-for="destino in estados" :key="destino.key" :value="destino.key">{{ destino.label }}</option>
-                </select>
-              </div>
-            </article>
-
-            <p v-if="pedidosPorEstado(estado.key).length === 0" class="rounded-xl border border-dashed border-gray-300 px-3 py-8 text-center text-xs font-semibold text-gray-400 dark:border-gray-700">
-              Sin pedidos
-            </p>
-          </div>
+      <section v-else class="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-slate-800">
+        <div class="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700">
+          <h2 class="font-black text-gray-700 dark:text-gray-100">Lista de pedidos</h2>
+          <span class="text-xs font-bold text-gray-500 dark:text-gray-400">{{ pedidosFiltrados.length }} pedidos</span>
+        </div>
+        <div class="custom-scrollbar overflow-x-auto">
+          <table class="w-full min-w-[1050px] text-left text-sm">
+            <thead class="bg-gray-100 text-xs uppercase text-gray-600 dark:bg-slate-900 dark:text-gray-300">
+              <tr><th class="px-4 py-3">Cliente</th><th class="px-4 py-3">Repuestos</th><th class="px-4 py-3">Proveedor y fechas</th><th class="px-4 py-3">Estado</th><th class="px-4 py-3">Acciones</th></tr>
+            </thead>
+            <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+              <tr v-for="(pedido, index) in pedidosFiltrados" :key="pedido.id" :class="index % 2 === 0 ? 'bg-white dark:bg-slate-800' : 'bg-slate-50 dark:bg-slate-900/50'">
+                <td class="px-4 py-4 align-top">
+                  <div class="font-black text-gray-800 dark:text-gray-100">{{ pedido.cliente || 'Cliente sin asignar' }}</div>
+                  <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ pedido.telefono_cliente || 'Sin teléfono' }} · #{{ pedido.id }}</div>
+                  <div v-if="pedido.notas" class="mt-2 max-w-52 whitespace-pre-wrap text-xs text-gray-500 dark:text-gray-400">{{ pedido.notas }}</div>
+                </td>
+                <td class="px-4 py-4 align-top">
+                  <ul class="space-y-2">
+                    <li v-for="(item, itemIndex) in pedido.items" :key="`${pedido.id}-${itemIndex}`">
+                      <div class="font-bold text-gray-700 dark:text-gray-200">{{ item.descripcion }}</div>
+                      <div class="text-xs text-gray-500 dark:text-gray-400">{{ item.disponibilidad || 'Sin disponibilidad' }} · Prov. {{ formatMonto(item.precio_proveedor) }} · Público {{ formatMonto(item.precio_publico) }}</div>
+                    </li>
+                  </ul>
+                </td>
+                <td class="space-y-1 px-4 py-4 align-top text-xs text-gray-600 dark:text-gray-300">
+                  <div><strong>Proveedor:</strong> {{ pedido.proveedor || 'Sin asignar' }}</div>
+                  <div><strong>Pedido:</strong> {{ pedido.fecha_pedido || '-' }}</div>
+                  <div v-if="pedido.fecha_consulta"><strong>Consulta:</strong> {{ pedido.fecha_consulta }}</div>
+                  <div v-if="pedido.fecha_encargado"><strong>Encargado:</strong> {{ pedido.fecha_encargado }}</div>
+                  <div v-if="pedido.fecha_aviso"><strong>Aviso:</strong> {{ pedido.fecha_aviso }}</div>
+                </td>
+                <td class="px-4 py-4 align-top">
+                  <span :class="['inline-block rounded-full px-2 py-1 text-xs font-bold', estados.find((estado) => estado.key === pedido.estado)?.tone]">{{ estados.find((estado) => estado.key === pedido.estado)?.label || pedido.estado }}</span>
+                  <select :value="pedido.estado" :aria-label="`Cambiar estado del pedido ${pedido.id}`" class="mt-2 block w-full rounded-lg border border-gray-200 bg-white px-2 py-2 text-xs font-bold text-gray-700 dark:border-gray-600 dark:bg-slate-700 dark:text-gray-100" @change="cambiarEstado(pedido, $event)">
+                    <option v-for="destino in estados" :key="destino.key" :value="destino.key">{{ destino.label }}</option>
+                  </select>
+                </td>
+                <td class="whitespace-nowrap px-4 py-4 align-top">
+                  <button type="button" class="mr-3 text-xs font-black text-cyan-700 dark:text-cyan-400" @click="abrirEdicion(pedido)">Editar</button>
+                  <button type="button" class="text-xs font-bold text-rose-600 dark:text-rose-400" @click="eliminarPedido(pedido)">Eliminar</button>
+                </td>
+              </tr>
+              <tr v-if="pedidosFiltrados.length === 0"><td colspan="5" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">No hay pedidos para estos filtros.</td></tr>
+            </tbody>
+          </table>
         </div>
       </section>
     </div>
@@ -314,26 +383,38 @@ onUnmounted(() => {
         </div>
 
         <div class="mt-5 grid gap-3 sm:grid-cols-2">
+          <p v-if="error" role="alert" class="sm:col-span-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-200">{{ error }}</p>
           <label class="text-xs font-bold text-gray-600 dark:text-gray-300">Cliente<input v-model.trim="formulario.cliente" class="mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-slate-700 dark:text-white" /></label>
           <label class="text-xs font-bold text-gray-600 dark:text-gray-300">Teléfono<input v-model.trim="formulario.telefono_cliente" class="mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-slate-700 dark:text-white" /></label>
           <label class="text-xs font-bold text-gray-600 dark:text-gray-300">Proveedor<input v-model.trim="formulario.proveedor" class="mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-slate-700 dark:text-white" /></label>
           <label class="text-xs font-bold text-gray-600 dark:text-gray-300">Estado<select v-model="formulario.estado" class="mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-slate-700 dark:text-white"><option v-for="estado in estados" :key="estado.key" :value="estado.key">{{ estado.label }}</option></select></label>
           <label class="text-xs font-bold text-gray-600 dark:text-gray-300">Fecha de pedido<input v-model="formulario.fecha_pedido" type="date" class="mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-slate-700 dark:text-white" /></label>
           <label class="text-xs font-bold text-gray-600 dark:text-gray-300">Fecha de consulta<input v-model="formulario.fecha_consulta" type="date" class="mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-slate-700 dark:text-white" /></label>
+          <label class="text-xs font-bold text-gray-600 dark:text-gray-300">Fecha de encargado{{ formulario.estado === 'encargado' ? ' (obligatoria)' : '' }}<input v-model="formulario.fecha_encargado" type="date" :required="formulario.estado === 'encargado'" class="mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-slate-700 dark:text-white" /></label>
           <label class="text-xs font-bold text-gray-600 dark:text-gray-300">Fecha de aviso<input v-model="formulario.fecha_aviso" type="date" class="mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-slate-700 dark:text-white" /></label>
         </div>
 
         <div class="mt-5">
           <div class="flex items-center justify-between">
-            <h3 class="text-sm font-black text-gray-700 dark:text-gray-100">Lista de repuestos</h3>
-            <button type="button" class="text-xs font-black text-cyan-600 dark:text-cyan-400" @click="formulario.items.push(nuevoItem())">+ Agregar repuesto</button>
+            <div>
+              <h3 class="text-sm font-black text-gray-700 dark:text-gray-100">Lista de repuestos</h3>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Usá Tab o Enter para avanzar entre campos y agregar líneas.</p>
+            </div>
+            <button type="button" class="text-xs font-black text-cyan-600 dark:text-cyan-400" @click="agregarItem">+ Agregar repuesto</button>
           </div>
-          <div v-for="(item, index) in formulario.items" :key="index" class="mt-2 grid gap-2 rounded-xl border border-gray-200 p-3 dark:border-gray-700 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,.7fr)_minmax(0,.7fr)_auto]">
-            <input v-model.trim="item.descripcion" required placeholder="Descripción" class="w-full min-w-0 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-slate-700 dark:text-white" />
-            <input v-model.trim="item.disponibilidad" placeholder="Disponibilidad" class="w-full min-w-0 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-slate-700 dark:text-white" />
-            <input v-model.number="item.precio_proveedor" min="0" step="0.01" type="number" placeholder="Precio prov." class="w-full min-w-0 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-slate-700 dark:text-white" />
-            <input v-model.number="item.precio_publico" min="0" step="0.01" type="number" placeholder="Precio público" class="w-full min-w-0 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-slate-700 dark:text-white" />
-            <button v-if="formulario.items.length > 1" type="button" class="px-2 text-xs font-black text-rose-500" @click="formulario.items.splice(index, 1)">Quitar</button>
+          <div ref="listaRepuestos" class="custom-scrollbar mt-2 overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+            <table class="w-full min-w-[630px] text-left text-xs">
+              <thead class="bg-gray-100 text-gray-600 dark:bg-slate-900 dark:text-gray-300"><tr><th class="px-2 py-2">Descripción</th><th class="px-2 py-2">Disponibilidad</th><th class="px-2 py-2">Precio prov.</th><th class="px-2 py-2">Precio público</th><th class="px-2 py-2"><span class="sr-only">Acciones</span></th></tr></thead>
+              <tbody>
+                <tr v-for="(item, index) in formulario.items" :key="index" class="border-t border-gray-200 odd:bg-white even:bg-slate-50 dark:border-gray-700 dark:odd:bg-slate-800 dark:even:bg-slate-900/50">
+                  <td class="p-1"><input v-model.trim="item.descripcion" :required="index !== formulario.items.length - 1 || formulario.items.length === 1 || !itemVacio(item)" :data-fila="index" data-campo="0" :aria-label="`Descripción del repuesto ${index + 1}`" placeholder="Descripción" class="w-full min-w-32 rounded border border-gray-200 bg-white px-2 py-2 text-sm dark:border-gray-600 dark:bg-slate-700 dark:text-white" @keydown.enter="avanzarItem($event, index, 0)" /></td>
+                  <td class="p-1"><input v-model.trim="item.disponibilidad" :data-fila="index" data-campo="1" :aria-label="`Disponibilidad del repuesto ${index + 1}`" placeholder="Disponibilidad" class="w-full min-w-28 rounded border border-gray-200 bg-white px-2 py-2 text-sm dark:border-gray-600 dark:bg-slate-700 dark:text-white" @keydown.enter="avanzarItem($event, index, 1)" /></td>
+                  <td class="p-1"><input v-model.number="item.precio_proveedor" :data-fila="index" data-campo="2" :aria-label="`Precio proveedor del repuesto ${index + 1}`" min="0" step="0.01" type="number" placeholder="Precio prov." class="w-full min-w-24 rounded border border-gray-200 bg-white px-2 py-2 text-sm dark:border-gray-600 dark:bg-slate-700 dark:text-white" @keydown.enter="avanzarItem($event, index, 2)" /></td>
+                  <td class="p-1"><input v-model.number="item.precio_publico" :data-fila="index" data-campo="3" :aria-label="`Precio público del repuesto ${index + 1}`" min="0" step="0.01" type="number" placeholder="Precio público" class="w-full min-w-24 rounded border border-gray-200 bg-white px-2 py-2 text-sm dark:border-gray-600 dark:bg-slate-700 dark:text-white" @keydown.enter="avanzarItem($event, index, 3)" @keydown.tab="avanzarItem($event, index, 3)" /></td>
+                  <td class="p-1"><button v-if="formulario.items.length > 1" type="button" :aria-label="`Quitar repuesto ${index + 1}`" class="px-2 text-xs font-black text-rose-500" @click="formulario.items.splice(index, 1)">Quitar</button></td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
 
