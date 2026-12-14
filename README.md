@@ -13,18 +13,21 @@ Aplicacion Electron + Vue para gestion de reservas y operativa interna.
 
 ## Pedidos de motos
 
-En Otros > Pedidos Moto se pueden crear, editar y eliminar pedidos, filtrar por
-fecha del pedido o estado y descargar las filas filtradas como CSV para Excel.
-El acceso requiere el permiso de Registros.
+En Otros > Pedidos Moto todos los usuarios pueden crear, editar y eliminar
+pedidos, filtrar por fecha, estado, teléfono, moto, cliente o vendedor y
+descargar las filas filtradas como CSV para Excel. La lista se actualiza cada
+30 segundos mientras no se edita un pedido.
 La actualización y los días transcurridos se calculan automáticamente. Para
 pasar a «en taller» se debe vincular un apronte existente o crear uno nuevo
-con su cliente y horario; el apronte no puede eliminarse mientras esté vinculado.
+con su cliente y horario; crear aprontes sigue sujeto a los permisos existentes
+de aprontes. El apronte no puede eliminarse mientras esté vinculado.
 Esta sección requiere desplegar la versión correspondiente de `reserveRosas-server`
 y la API remota debe poder crear la tabla `pedidos_motos`.
 
 ## Pedidos de repuestos
 
-La lista admite filtros por cliente o repuesto, teléfono y estado. Al marcar un
+Todos los usuarios pueden acceder a la lista y gestionar pedidos. La lista admite
+filtros por cliente o repuesto, teléfono y estado. Al marcar un
 pedido como «Encargado», se debe ingresar manualmente la fecha correspondiente.
 En el formulario, Tab o Enter avanzan entre los campos de los repuestos y crean
 una nueva línea al terminar la última con descripción.

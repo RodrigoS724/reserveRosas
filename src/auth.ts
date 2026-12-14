@@ -21,8 +21,6 @@ const ROUTE_PERMISSIONS: Record<string, string> = {
   '/ajustes': 'ajustes',
   '/vehiculos': 'vehiculos',
   '/mensajes': 'mensajes',
-  '/pedidos-moto': 'registros',
-  '/pedidos-repuestos': 'mensajes',
   '/config': 'config',
   '/usuarios': 'usuarios',
   '/auditoria': 'auditoria'
@@ -89,6 +87,7 @@ export function hasPermission(session: SessionUser | null, permission: string) {
 }
 
 export function canAccessRoute(session: SessionUser | null, path: string) {
+  if (path === '/pedidos-moto' || path === '/pedidos-repuestos') return !!session
   const permission = ROUTE_PERMISSIONS[path]
   if (!permission) return true
   if (path === '/mecanicos' && isMecanicoRole(session)) return true
